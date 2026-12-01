@@ -1,0 +1,7 @@
+coop_*
+*.log
+*.dmp
+*.sav
+*.lock
+coop_session.txt
+dist/

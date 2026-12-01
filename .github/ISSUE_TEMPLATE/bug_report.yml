@@ -1,0 +1,57 @@
+name: Report a bug
+description: Something did not work or was different on the two PCs
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Not the Last Caretaker is a fan-made beta and it is not finished yet.** It was tested by two people, so there are surely bugs we never met. Every report helps. Thank you!
+
+        Already known and not shared yet: backpacks, crafting machines, quests, weather, building, enemies not born from egg sacks.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What were you doing, what did you expect, and what did each player see? If you can, say how to make it happen again.
+    validations:
+      required: true
+  - type: dropdown
+    id: who
+    attributes:
+      label: Who had the problem?
+      options: [The host, The friend who joined, Both, I don't know]
+    validations:
+      required: true
+  - type: dropdown
+    id: crash
+    attributes:
+      label: Did the game crash?
+      options: ["No", "Yes, on the host's PC", "Yes, on the friend's PC", "Yes, on both"]
+    validations:
+      required: true
+  - type: textarea
+    id: media
+    attributes:
+      label: Screenshots or video
+      description: Drag the files here. One picture from each player is perfect.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log
+      description: |
+        Drag `UE4SS.log` here, from both PCs if you can. You find it in:
+        `<game folder>\Voyage\Binaries\Win64\ue4ss\UE4SS.log`
+        Copy it BEFORE you start the game again: every start erases the old one.
+        Reports are public. Please do not upload files named `coop_...`: they can contain your IP address and settings.
+  - type: input
+    id: version
+    attributes:
+      label: Game version and mod version
+      placeholder: "0.8.5.651027, mod 0.2.0-beta"
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: Other mods installed, VPN or local network, how long you had been playing.

@@ -1,0 +1,33 @@
+﻿NOT THE LAST CARETAKER - mod co-op per The Last Caretaker (non ufficiale, 2 giocatori, beta)
+Versione del gioco 0.8.5.651027
+
+INSTALLAZIONE (entrambi i giocatori)
+1. Installa "UE4SS for The Last Caretaker":
+   https://www.nexusmods.com/thelastcaretaker/mods/4
+2. Estrai questo zip in:  <cartella del gioco>\Voyage\Binaries\Win64
+   "Play Coop.bat" deve trovarsi accanto a VoyageSteam-Win64-Shipping.exe
+
+COME SI GIOCA
+1. Chiudete il gioco su entrambi i PC.
+2. Aprite tutti e due "Play Coop.bat".
+   - Uno scrive H (Host, ospita) e sceglie il salvataggio da giocare.
+   - L'altro scrive J (Join, si unisce) e inserisce l'indirizzo IP dell'host.
+   - Stessa password per entrambi, il nome a piacere.
+3. L'amico riceve il salvataggio da solo, in uno slot separato.
+4. Quando la finestra dice [ONLINE], avviate il gioco e caricate lo slot indicato.
+   Mai "Nuova partita". Lasciate la finestra aperta mentre giocate.
+
+Non siete sulla stessa rete Wi-Fi? Usate una VPN (Radmin VPN, Tailscale, Hamachi) e l'IP che assegna all'host.
+
+PROBLEMI
+- Non arriva [ONLINE]: controllate password e IP; sull'host consentite la porta TCP 27015 nel firewall.
+- "DIFFERENT MOD VERSIONS": installate lo stesso zip su entrambi i PC.
+- "Game already open: save not updated": chiudete il gioco prima di aprire Play Coop.
+- Vedete cose diverse: non avete caricato lo stesso salvataggio.
+- Avevi una versione vecchia? Cancella ue4ss\Mods\MultiplayerSync
+
+DA SAPERE
+- Non ancora condivisi: zaini, macchine per creare oggetti, missioni, meteo, costruzioni, alcuni nemici.
+- L'amico parte con una copia del personaggio e dello zaino dell'host.
+- I vecchi salvataggi sostituiti dalla mod restano nella cartella coop_backups.
+- Per disinstallare: cancella ue4ss\Mods\LastCaretakerCoop, "Play Coop.bat" e CoopBridge.ps1

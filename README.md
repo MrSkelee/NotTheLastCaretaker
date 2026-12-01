@@ -1,38 +1,35 @@
-# The Last Caretaker - Multiplayer Mod (Early Access)
+# Not the Last Caretaker
 
-Welcome to the unofficial **Multiplayer Sync Mod** for *The Last Caretaker*! 
+*You're not the last anymore.* Co-op mod for **The Last Caretaker**: play it with a friend. **Unofficial · 2 players · beta**
 
-This mod was created because the game has immense potential for co-op gameplay. My hope is that the developers see this proof-of-concept and officially implement a native multiplayer mode in the future!
+[![Two players in the same world](docs/media/poster.jpg)](https://mrskelee.github.io/NotTheLastCaretaker/#video)
 
-## ⚠️ Disclaimer & Current State
-**This is an experimental proof-of-concept.** 
-The mod syncs player coordinates and door states between two clients using UE4SS and memory-reading scripts. 
+**[Watch the video](https://mrskelee.github.io/NotTheLastCaretaker/#video)**
 
-**What works right now:**
-- You can see the other player moving around in your world.
-- You can open and close doors together. *(Note: You must push the sliding doors all the way to the end of their track for the state to sync properly to the other player).*
+## Install (both players)
 
-**What does NOT work yet / Known Issues:**
-- Item dropping and picking up is not synced (to prevent memory crashes and duplication glitches).
-- You might experience occasional bugs or desyncs, though it has been quite stable in our recent tests.
-- Animations are not fully synced (the avatar slides towards the target location).
+1. Install **[UE4SS for The Last Caretaker](https://www.nexusmods.com/thelastcaretaker/mods/4)**.
+2. Download **[NotTheLastCaretaker.zip](../../releases/latest)**.
+3. Extract it into `<game folder>/Voyage/Binaries/Win64`.
 
-## ⚙️ Requirements
-1. **Game Version:** Tested on `v.0.8.0.612251` (Early Access).
-2. **UE4SS:** You MUST use the specific version of UE4SS provided in the Nexus Mods page: 
-   [Download UE4SS from NexusMods](https://www.nexusmods.com/thelastcaretaker/mods/4)
+## Play
 
-## 🚀 Installation & Usage
-1. Download and extract this repository.
-2. Place the `ue4ss` folder inside your game's binary directory: `\The Last Caretaker (Early Access)\Voyage\Voyage\Binaries\Win64\`
-3. Run the `Start_Connection.bat` (or your PowerShell sync script) on both PCs to bridge the network connection between the two clients.
-4. Launch the game. If you did everything correctly, you'll see the other player's avatar load into your world!
+1. Close the game. Both run **Play Coop.bat**: one picks **Host** and the save to play, the other **Join** + the host's IP. Same password.
+2. The friend receives the save automatically, in its own slot.
+3. When it says **[ONLINE]**, start the game and **load the slot it tells you** (never "New game").
 
-## 📸 Demonstration
-![Multiplayer Demo](https://imgur.com/ocv3iwW.png)
+Not on the same Wi-Fi? Use a VPN such as Tailscale, Radmin or Hamachi. [Something not working?](docs/TROUBLESHOOTING.md)
 
-## 🔮 Future Updates
-I may release further updates to improve stability, add item sync, or refine the avatar movement. Keep an eye on this repository!
+## What works
 
----
-*Vibecoded with love ❤️ by MrSkele & Antigravity AI*
+| ✅ Shared | ❌ Not yet |
+|---|---|
+| Players, names, held items, flashlight, attacks | Backpacks, crafting machines |
+| Doors, ladders, buttons, levers, lights, elevators | Quests, weather, building |
+| Items, engine cylinders, batteries and fuel cans | Enemies not born from egg sacks |
+| Containers, cables, power, repairs | |
+| The boat (one at the helm), egg sacks and their monsters | |
+
+Game version **0.8.5.651027** · [Report a bug](../../issues/new?template=bug_report.yml) · [MIT license](LICENSE)
+
+Fan-made, not affiliated with the developers. You need your own copy of the game.
