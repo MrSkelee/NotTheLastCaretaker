@@ -30,7 +30,7 @@ PROBLEMI
 - Avevi una versione vecchia? Cancella ue4ss\Mods\MultiplayerSync
 
 DA SAPERE
-- Non ancora condivisi: zaini, macchine per creare oggetti, missioni, meteo, costruzioni, alcuni nemici.
+- Non ancora condivisi: zaini, missioni, costruzioni. Sul PC dell'host i mostri inseguono sempre l'host.
 - L'amico parte con una copia del personaggio e dello zaino dell'host.
 - I vecchi salvataggi sostituiti dalla mod restano nella cartella coop_backups.
 - Per disinstallare: cancella ue4ss\Mods\LastCaretakerCoop, la cartella Launcher, "Play Coop.bat" e CoopBridge.ps1

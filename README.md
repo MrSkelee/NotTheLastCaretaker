@@ -26,11 +26,13 @@ Not on the same Wi-Fi? Use a VPN: with Hamachi or Radmin you see each other in t
 
 | ✅ Shared | ❌ Not yet |
 |---|---|
-| Players, names, held items, flashlight, attacks | Backpacks, crafting machines |
-| Doors, ladders, buttons, levers, lights, elevators | Quests, weather, building |
-| Items, engine cylinders, batteries and fuel cans | Enemies not born from egg sacks |
-| Containers, cables, power, repairs | |
-| The boat (one at the helm), egg sacks and their monsters | |
+| Players, names, held items, flashlight, attacks | Backpacks |
+| Doors, ladders, buttons, levers, lights, elevators | Quests, building |
+| Items, engine cylinders, batteries and fuel cans | Fabricator animation |
+| Containers, cables, power, repairs, shredder | |
+| The boat (one at the helm) and its paint | |
+| Monsters: egg sacks, sharks and the others around the world | |
+| Time of day, weather and waves | |
 
 Game version **0.8.5.651027** · [Report a bug](../../issues/new?template=bug_report.yml) · [MIT license](LICENSE)
 

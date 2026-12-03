@@ -7,7 +7,7 @@ body:
       value: |
         **Not the Last Caretaker is a fan-made beta and it is not finished yet.** It was tested by two people, so there are surely bugs we never met. Every report helps. Thank you!
 
-        Already known and not shared yet: backpacks, crafting machines, quests, weather, building, enemies not born from egg sacks.
+        Already known and not shared yet: backpacks, quests, building, the fabricator animation.
   - type: textarea
     id: what
     attributes:

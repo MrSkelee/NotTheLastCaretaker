@@ -30,7 +30,7 @@ PROBLEMS
 - Did you use an old version? Delete ue4ss\Mods\MultiplayerSync
 
 GOOD TO KNOW
-- Not shared yet: backpacks, crafting machines, quests, weather, building, some enemies.
+- Not shared yet: backpacks, quests, building. Monsters always chase the host on the host's PC.
 - The friend starts with a copy of the host's character and backpack.
 - Old saves replaced by the mod are kept in the folder coop_backups.
 - Uninstall: delete ue4ss\Mods\LastCaretakerCoop, the Launcher folder, "Play Coop.bat" and CoopBridge.ps1
