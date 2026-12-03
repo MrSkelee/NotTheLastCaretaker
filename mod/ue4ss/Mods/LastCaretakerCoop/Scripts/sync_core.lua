@@ -815,6 +815,8 @@ function C:receive(line)
     local it = self.items[pid] or self.movers[pid]
     if it and not (self.trail[pid] and self.held == pid) and (self.n2l[id] or self:trusted(id)) then
       self.trail[pid] = nil
+      self.remoteT = self.remoteT or {}
+      self.remoteT[pid] = self.api.now()
       self.api.move(it, r)
     end
   end

@@ -26,7 +26,11 @@ local function try(f, ...)
   end
 end
 local function path(o) return (o:GetFullName():gsub("^%S+%s+", "")) end
-local function dying(a) return a:IsActorBeingDestroyed() end
+local function dying(a)
+  local good, r = pcall(function() return a:IsActorBeingDestroyed() end)
+  if not good then return true end
+  return r
+end
 
 local function asset(p)
   local o = StaticFindObject(p)
@@ -196,9 +200,53 @@ local function boatScore(a)
   if not boatBody(a) then return 0 end
   return path(a):find("_UAID_", 1, true) and 1 or 2
 end
+local burstWatch, burstLog = nil, 0
+local function watchBirth(a)
+  if not burstWatch or os.clock() > burstWatch.t or burstLog >= 40 or not ok(a) then return end
+  local l = a:K2_GetActorLocation()
+  local p = burstWatch.p
+  if (l.X - p.x) ^ 2 + (l.Y - p.y) ^ 2 + (l.Z - p.z) ^ 2 > 2500 * 2500 then return end
+  burstLog = burstLog + 1
+  log("born near the burst sack: " .. a:GetClass():GetFName():ToString())
+end
+local machineLog, machineSkip = 0, {}
+local function machineInventories(a, reg)
+  local invC = StaticFindObject("/Script/Voyage.VoyageBaseInventoryComponent")
+  if not ok(invC) or onBoard(a) then return end
+  local list = a:K2_GetComponentsByClass(invC)
+  if not list or #list == 0 then return end
+  local n = a:GetClass():GetFName():ToString()
+  local fab = StaticFindObject("/Script/Voyage.VoyageFabricatorComponent")
+  local isMachine = (ok(fab) and ok(a:GetComponentByClass(fab))) or n:find("Recycl") or n:find("Shred") or n:find("Grind") or n:find("Crush") or n:find("Fabric") or n:find("Craft")
+  if not isMachine then
+    if not machineSkip[n] then
+      machineSkip[n] = true
+      log("module with inventory not shared: " .. n)
+    end
+    return
+  end
+  local bk = boxKey(a)
+  if not bk then return end
+  reg.machine = {}
+  for i = 1, #list do
+    local inv = list[i]
+    if type(inv) == "userdata" and inv.get and not pcall(function() return inv:IsValid() end) then inv = inv:get() end
+    if pcall(function() return inv:IsValid() end) and ok(inv) then
+      local key = bk .. "#inv" .. i
+      reg.machine[#reg.machine + 1] = key
+      boxes:add(key, { a = a, inv = inv })
+    end
+  end
+  byAddr[a:GetAddress()] = reg
+  if machineLog < 20 then
+    machineLog = machineLog + 1
+    log("machine inventories shared: " .. n .. " x" .. #list)
+  end
+end
 
 local function register(a, isNew)
   if not ok(a) or dying(a) then return true end
+  if isNew then try(watchBirth, a) end
   local k = kindOf(a)
   if k.none then return true end
   local addr = a:GetAddress()
@@ -253,6 +301,12 @@ local function register(a, isNew)
       reg.power = reg.boat
       power:add(reg.boat, m)
     end
+    local pc = a:GetComponentByClass(StaticFindObject("/Script/Voyage.VoyagePaintInventoryComponent"))
+    if ok(pc) then
+      reg.box = reg.boat .. "#paint"
+      boxes:add(reg.box, { a = a, inv = pc, paint = true })
+      log("boat paint shared: " .. reg.box)
+    end
     log("boat: " .. reg.boat)
     return true
   end
@@ -299,6 +353,8 @@ local function register(a, isNew)
     end
     if not k.module then return true end
   end
+
+  if k.module and not k.box and not reg.machine then try(machineInventories, a, reg) end
   if k.sock then
     local sk = onBoard(a) or boxKey(a)
 
@@ -315,7 +371,14 @@ local function register(a, isNew)
   end
   if a:GetClass():GetFName():ToString() == "BP_Steering_C" then helms[addr] = { a = a } end
   local key = stateKey(a)
-  if not key then return true end
+  if not key then
+    if k.npc then
+      reg.loose = true
+      byAddr[addr] = reg
+      mobs:npcLoose(a)
+    end
+    return true
+  end
   byAddr[addr] = reg
   if k.npc then
     reg.npc = key
@@ -1455,6 +1518,7 @@ function api.setDoorPos(h, v)
 end
 
 local ma = { now = os.clock, log = function(s) log(s) end }
+function ma.onEvent(p) if p then burstWatch = { p = p, t = os.clock() + 8 } end end
 function ma.send(...) if core and core.connected then Net.send(table.concat({ ... }, "\t")) end end
 function ma.pos(a)
   return (try(function()
@@ -1508,19 +1572,42 @@ function ma.hideEgg(a)
     a:SetActorEnableCollision(false)
   end)
 end
-local handler, handlerTry = nil, 0
+local handler, handlerTry, handlerCount = nil, 0, -1
+local fabLog2 = 0
 local function swarm()
   if handler and ok(handler) then return handler end
   local now = os.clock()
   if now < handlerTry then return end
   handlerTry = now + 5
-  handler = FindFirstOf("VoyageSwarmHandler")
+  local best, bn, count = nil, -1, 0
+  local all = FindAllOf("VoyageSwarmHandler") or {}
+  if not next(all) then all = { FindFirstOf("VoyageSwarmHandler") } end
+  for _, h in pairs(all) do
+    if ok(h) then
+      count = count + 1
+      local n = #h.ActiveParticles
+      if n > bn then best, bn = h, n end
+    end
+  end
+  if count ~= handlerCount then
+    handlerCount = count
+    log("swarm handlers: " .. count .. ", monsters in the busiest: " .. bn)
+  end
+  handler = best
   if ok(handler) then return handler end
   handler = nil
+end
+local handlerCheck = 0
+local function recheckSwarm()
+  local now = os.clock()
+  if now < handlerCheck then return end
+  handlerCheck = now + 3
+  if handler and ok(handler) and #handler.ActiveParticles == 0 then handler, handlerTry = nil, 0 end
 end
 local swarmLog = false
 function ma.active()
   return (try(function()
+    recheckSwarm()
     local h = swarm()
     if not h then return end
     local list = h.ActiveParticles
@@ -1596,6 +1683,366 @@ function ma.npcKill(a)
     if ok(s) then s:SetAttributeValue(8, 0.0, true) end
   end)
 end
+function ma.addr(a) return (try(function() if ok(a) then return a:GetAddress() end end)) end
+function ma.connected() return core and core.connected or false end
+function ma.nearPeer(a, r)
+  return (try(function()
+    local av = W.avatar and W.avatar()
+    if not ok(a) or not ok(av) then return false end
+    local l, p = a:K2_GetActorLocation(), av:K2_GetActorLocation()
+    return (l.X - p.X) ^ 2 + (l.Y - p.Y) ^ 2 + (l.Z - p.Z) ^ 2 < r * r
+  end)) or false
+end
+function ma.npcClass(a)
+  return (try(function()
+    if not ok(a) then return end
+    local c = path(a:GetClass())
+    if c:match("^/Game/[%w_/%.%-]+$") then return c end
+  end))
+end
+function ma.canSpawnNpc(x, y, z) return (try(function() return ok(pawn) and ok(world) and dist(x, y, z) < SPAWN_RADIUS end)) or false end
+local npcSpawnLog = 0
+function ma.npcSpawn(cls, x, y, z, yaw)
+  return (try(function()
+    local c = asset(cls)
+    if not ok(c) then return end
+    local a = world:SpawnActor(c, { X = x, Y = y, Z = z }, Rot.make(0, yaw, 0))
+    if not ok(a) then
+      local gs = StaticFindObject(STATICS)
+      local r = math.rad(yaw) / 2
+      local t = { Rotation = { X = 0, Y = 0, Z = math.sin(r), W = math.cos(r) }, Translation = { X = x, Y = y, Z = z }, Scale3D = { X = 1, Y = 1, Z = 1 } }
+      a = gs:BeginDeferredActorSpawnFromClass(world, c, t, 1, nil, 0)
+      if ok(a) then a = gs:FinishSpawningActor(a, t, 0) end
+      log("monster copy placed anyway: " .. tostring(ok(a)))
+    end
+    if not ok(a) then return end
+    if npcSpawnLog < 10 then
+      npcSpawnLog = npcSpawnLog + 1
+      log("monster copied from the host: " .. a:GetClass():GetFName():ToString())
+    end
+    return a
+  end))
+end
+function ma.npcDestroy(a)
+  try(function() if ok(a) and not dying(a) then a:K2_DestroyActor() end end)
+end
+
+local weather, weatherTry, timeNext, timeLog = nil, 0, 0, 0
+local function weatherSys()
+  if ok(weather) then return weather end
+  local now = os.clock()
+  if now < weatherTry then return end
+  weatherTry = now + 5
+  weather = FindFirstOf("VoyageWeatherSubsystem")
+  if ok(weather) then return weather end
+  weather = nil
+end
+local function readTime()
+  local ws = weatherSys()
+  if not ws then return end
+  local t = ws.CurrentWorldState.Time
+  return t.TimeOfDay, t.Sunset
+end
+local CLIMATE = { "MaxTemp", "MinTemp", "Temperature", "Precipitation", "Thunder", "CloudCoverage", "FogDensity" }
+local WIND = { "Direction", "SpeedInKm" }
+local WAVES = { "NumWaves", "Seed", "Randomness", "MinWavelength", "MaxWavelength", "WavelengthFalloff", "MinAmplitude", "MaxAmplitude",
+  "AmplitudeFalloff", "DirectionAngularSpreadDeg", "SmallWaveSteepness", "LargeWaveSteepness", "SteepnessFalloff" }
+local weatherLog = 0
+local function readWeather()
+  local ws = weatherSys()
+  if not ws then return end
+  local st, out = ws.CurrentWorldState, {}
+  for _, n in ipairs(CLIMATE) do out[#out + 1] = string.format("%.4f", st.Climate[n]) end
+  for _, n in ipairs(WIND) do out[#out + 1] = string.format("%.3f", st.Wind[n]) end
+  for _, n in ipairs(WAVES) do out[#out + 1] = string.format("%.4f", st.Waves[n]) end
+  return table.concat(out, ",")
+end
+local function fillWeather(st, v)
+  local i = 0
+  for _, n in ipairs(CLIMATE) do i = i + 1; st.Climate[n] = v[i] end
+  for _, n in ipairs(WIND) do i = i + 1; st.Wind[n] = v[i] end
+  for _, n in ipairs(WAVES) do
+    i = i + 1
+    if n == "NumWaves" or n == "Seed" then st.Waves[n] = math.floor(v[i] + 0.5) else st.Waves[n] = v[i] end
+  end
+end
+local function writeWeather(v)
+  local ws = weatherSys()
+  if not ws then return end
+  local before = ws.CurrentWorldState.Climate.Precipitation
+  fillWeather(ws.CurrentWorldState, v)
+  pcall(function()
+    local c, w = ws.CurrentClimate, ws.CurrentWind
+    for i, n in ipairs(CLIMATE) do c[n] = v[i] end
+    for i, n in ipairs(WIND) do w[n] = v[#CLIMATE + i] end
+  end)
+  local ls = FindFirstOf("VoyageLevelScriptActor")
+  if ok(ls) then
+    local good, err = pcall(function()
+      local st = ls:GetWorldState()
+      fillWeather(st, v)
+      st.Time.TimeOfDay = ws.CurrentWorldState.Time.TimeOfDay
+      ls:SetWorldState(st, 1.0)
+    end)
+    if not good and weatherLog < 3 then log("weather: SetWorldState failed: " .. tostring(err)) end
+  end
+  if weatherLog < 8 then
+    weatherLog = weatherLog + 1
+    log(string.format("weather from the host: rain %.2f -> %.2f, thunder %.2f, clouds %.2f, waves %.0f-%.0f",
+      before, ws.CurrentWorldState.Climate.Precipitation, v[5], v[6], v[13], v[14]))
+  end
+end
+local function writeTime(v)
+  local ws = weatherSys()
+  if not ws then return end
+  local before = ws.CurrentWorldState.Time.TimeOfDay
+  ws.CurrentWorldState.Time.TimeOfDay = v
+  local ls = FindFirstOf("VoyageLevelScriptActor")
+  if ok(ls) then
+    local st = ls:GetWorldState()
+    if st and st.Time then
+      st.Time.TimeOfDay = v
+      ls:SetWorldState(st, 0.0)
+    end
+  end
+  if timeLog < 6 then
+    timeLog = timeLog + 1
+    log(string.format("time of day from the host: %.3f -> %.3f (now %.3f)", before, v, ws.CurrentWorldState.Time.TimeOfDay))
+  end
+end
+
+local floaters, floatNext, floatScan, floatLog = {}, 0, 0, false
+local function scanFloaters()
+  local cls = StaticFindObject("/Script/Water.BuoyancyComponent")
+  if not ok(cls) then return end
+  local names = {}
+  for _, c in pairs(FindAllOf("BuoyancyComponent") or {}) do
+    try(function()
+      local a = c:GetOwner()
+      if not ok(a) or dying(a) then return end
+      local addr = a:GetAddress()
+      if floaters[addr] then return end
+      local reg = byAddr[addr]
+      if reg and (reg.boat or reg.pid or reg.mover) then return end
+      if a:IsA(StaticFindObject("/Script/Engine.Pawn")) then return end
+      if kindOf(a).boat or onBoard(a) or attachedToBoat(a) then return end
+      local key = stateKey(a)
+      if not key then return end
+      floaters[addr] = { a = a, key = key }
+      local n = a:GetClass():GetFName():ToString()
+      names[n] = (names[n] or 0) + 1
+    end)
+  end
+  if not floatLog or next(names) then
+    floatLog = true
+    local l = {}
+    for n, c in pairs(names) do l[#l + 1] = n .. " x" .. c end
+    log("floating objects shared: " .. (#l > 0 and table.concat(l, ", ") or "none"))
+  end
+end
+local floatByKey = {}
+
+local nearList, nearNext, knockNext, knockLog = {}, 0, 0, 0
+local function velOf(a)
+  local root = a:K2_GetRootComponent()
+  if not ok(root) or not root:IsA(StaticFindObject("/Script/Engine.PrimitiveComponent")) or not root:IsSimulatingPhysics(none()) then return end
+  local v = root:GetPhysicsLinearVelocity(none())
+  return { X = v.X, Y = v.Y, Z = v.Z }
+end
+local boatVel = {}
+local function speedOf(a)
+  local v = velOf(a)
+  if not v then return 0 end
+  local l = a:K2_GetActorLocation()
+  for _, b in ipairs(boatVel) do
+    if (l.X - b.X) ^ 2 + (l.Y - b.Y) ^ 2 + (l.Z - b.Z) ^ 2 < 3000 * 3000 then
+      v = { X = v.X - b.v.X, Y = v.Y - b.v.Y, Z = v.Z - b.v.Z }
+      break
+    end
+  end
+  return math.sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z)
+end
+local function knocks(now)
+  if not core.connected then return end
+  local host = Net.role == "H"
+  if now >= nearNext then
+    nearNext = now + 1
+    nearList = {}
+    local p = pawn:K2_GetActorLocation()
+    local function add(key, a)
+      if not ok(a) or dying(a) then return end
+      local l = a:K2_GetActorLocation()
+      local d = (l.X - p.X) ^ 2 + (l.Y - p.Y) ^ 2 + (l.Z - p.Z) ^ 2
+      if d < 1500 * 1500 or (host and d < 6000 * 6000) then nearList[#nearList + 1] = { key, a } end
+    end
+    for k, a in pairs(core.items) do try(add, k, a) end
+    for k, a in pairs(core.movers) do try(add, k, a) end
+  end
+  if now < knockNext then return end
+  knockNext = now + 0.15
+  boatVel = {}
+  for _, b in pairs(boats.boats) do
+    try(function()
+      if not ok(b.h) then return end
+      local l, v = b.h:K2_GetActorLocation(), b.h:GetVelocity()
+      boatVel[#boatVel + 1] = { X = l.X, Y = l.Y, Z = l.Z, v = { X = v.X, Y = v.Y, Z = v.Z } }
+    end)
+  end
+  local p = pawn:K2_GetActorLocation()
+  local rt = core.remoteT or {}
+  for _, e in ipairs(nearList) do
+    local key, a = e[1], e[2]
+    try(function()
+      if not ok(a) or dying(a) or core.trail[key] or (rt[key] and now - rt[key] < 2) then return end
+      local sp = speedOf(a)
+      if sp < 25 then return end
+      local l = a:K2_GetActorLocation()
+      local mine = sp >= 40 and (l.X - p.X) ^ 2 + (l.Y - p.Y) ^ 2 + (l.Z - p.Z) ^ 2 < 600 * 600
+
+      if mine or host then
+        core.trail[key] = now + 3
+        if knockLog < 30 then
+          knockLog = knockLog + 1
+          log(string.format("moving by itself, shared: %s (%.0f cm/s)", a:GetClass():GetFName():ToString(), sp))
+        end
+      end
+    end)
+  end
+end
+
+function W.extras(now)
+  if not core or not ok(pawn) then return end
+  try(knocks, now)
+  local host = Net.role == "H"
+
+  if host and core.connected and now >= timeNext then
+    timeNext = now + 2
+    local v, sunset = readTime()
+    if v then W.send("h\t" .. string.format("%.4f", v) .. "\t" .. string.format("%.3f", sunset or 0) .. "\t" .. (readWeather() or "")) end
+  end
+
+  if now >= floatScan then
+    floatScan = now + 10
+    scanFloaters()
+    floatByKey = {}
+    for addr, f in pairs(floaters) do
+      if ok(f.a) and not dying(f.a) then floatByKey[f.key] = f else floaters[addr] = nil end
+    end
+  end
+  if host and core.connected and now >= floatNext then
+    floatNext = now + 0.2
+    for _, f in pairs(floaters) do
+      if ok(f.a) and not dying(f.a) then
+        local l, r = f.a:K2_GetActorLocation(), f.a:K2_GetActorRotation()
+        if dist(l.X, l.Y, l.Z) < SPAWN_RADIUS then
+          local q = f.sent
+          if not q or math.abs(q.X - l.X) + math.abs(q.Y - l.Y) + math.abs(q.Z - l.Z) > 4 or now - f.t > 3 then
+            f.sent, f.t = { X = l.X, Y = l.Y, Z = l.Z }, now
+            W.send(string.format("f\t%s\t%.1f\t%.1f\t%.1f\t%.2f\t%.2f\t%.2f", f.key, l.X, l.Y, l.Z, Rot.p(r), Rot.w(r), Rot.r(r)))
+          end
+        end
+      end
+    end
+  end
+end
+
+local brokenLog = 0
+function W.broken(a)
+  if not core or not core.connected or not ok(pawn) then return end
+  local n = path(a)
+  if not n:find("_UAID_", 1, true) or #n > 400 then return end
+  local dc = StaticFindObject("/Script/Voyage.VoyageDestructibleObjectComponent")
+  local l = a:K2_GetActorLocation()
+  if dist(l.X, l.Y, l.Z) > 3000 then return end
+  local destructible = ok(dc) and ok(a:GetComponentByClass(dc))
+  if brokenLog < 30 then
+    brokenLog = brokenLog + 1
+    log("map piece removed here: " .. a:GetClass():GetFName():ToString() .. (destructible and " (breakable)" or ""))
+  end
+  if destructible then W.send("e\t" .. n) end
+end
+
+local fabEcho, fabLog = false, 0
+local weatherAt, weatherLast = nil, nil
+local function fabKey(a)
+  local n = path(a)
+  if n:find("_UAID_", 1, true) then return n end
+  local l = a:K2_GetActorLocation()
+  return string.format("fab/%.0f,%.0f,%.0f", l.X / 50, l.Y / 50, l.Z / 50)
+end
+function W.fabEvent(a, fn)
+  if fabEcho or not core or not core.connected or not ok(a) or not ok(pawn) then return end
+  local l = a:K2_GetActorLocation()
+  if dist(l.X, l.Y, l.Z) > 3000 then return end
+  if fabLog < 30 then
+    fabLog = fabLog + 1
+    log("fabricator " .. fn .. ": " .. a:GetClass():GetFName():ToString())
+  end
+  W.send("a\t" .. fabKey(a) .. "\t" .. fn)
+end
+
+function W.extraReceive(k, f)
+  if not core then return end
+  if k == "a" then
+    local key, fn = f[1], f[2]
+    if not key or #key > 400 or not (fn == "OnFabricationStarted" or fn == "OnFabricationFinished" or fn == "OnFabricationCancelled" or fn == "OnFabricationPaused" or fn == "OnFabricationResumed") then return end
+    for _, a in pairs(FindAllOf("VoyageFabricator") or {}) do
+      if ok(a) and not dying(a) and fabKey(a) == key then
+        fabEcho = true
+        local good, err = pcall(function() a[fn](a) end)
+        fabEcho = false
+        log("fabricator " .. fn .. " from the friend: " .. (good and "ok" or tostring(err)))
+        return
+      end
+    end
+    log("fabricator not found here: " .. key)
+    return
+  end
+  if k == "h" then
+    if Net.role == "H" then return end
+    local v, sunset = tonumber(f[1]), tonumber(f[2])
+    if not v or v ~= v or v < -1 or v > 100000 then return end
+    local mine = readTime()
+    if not mine then return end
+    local span = (sunset and sunset > 1.5) and 24 or 1
+    local d = math.abs(mine - v)
+    if d > span / 2 then d = span - d end
+    if d > span * 0.003 then writeTime(v) end
+    local wv = {}
+    for x in (f[3] or ""):gmatch("[^,]+") do
+      local n = tonumber(x)
+      if not n or n ~= n or math.abs(n) > 1e7 then return end
+      wv[#wv + 1] = n
+    end
+    if #wv == 22 then
+      local mineW = readWeather()
+      if mineW ~= f[3] then
+        local now = os.clock()
+        if not weatherAt or now - weatherAt > 4 or weatherLast ~= f[3] then
+          weatherAt, weatherLast = now, f[3]
+          writeWeather(wv)
+        end
+      end
+    end
+  elseif k == "f" then
+    if Net.role == "H" then return end
+    local fl = floatByKey[f[1] or ""]
+    local x, y, z, pp, w, r = tonumber(f[2]), tonumber(f[3]), tonumber(f[4]), tonumber(f[5]), tonumber(f[6]), tonumber(f[7])
+    if not fl or not (x and y and z and pp and w and r) or not ok(fl.a) or dying(fl.a) then return end
+    local l = fl.a:K2_GetActorLocation()
+    if (l.X - x) ^ 2 + (l.Y - y) ^ 2 + (l.Z - z) ^ 2 < 9 then return end
+    fl.a:K2_TeleportTo({ X = x, Y = y, Z = z }, Rot.make(pp, w, r))
+  elseif k == "e" then
+    local n = f[1]
+    if not n or #n > 400 or not n:find("_UAID_", 1, true) or not n:match("^/Game/[%w_/%.%-:]+$") then return end
+    local a = StaticFindObject(n)
+    if ok(a) and not dying(a) then
+      log("map piece removed by the friend: " .. a:GetClass():GetFName():ToString())
+      a:K2_DestroyActor()
+    end
+  end
+end
+
 function api.privateLoot(a)
   return mobs and mobs:isPrivateLoot(ma.pos(a)) or false
 end
@@ -1797,6 +2244,8 @@ local function reset()
   mobs, boxes, boats, power, handler, swarmLog = nil, nil, nil, nil, nil, false
   deckKey, baseCache, driving, helms = nil, {}, nil, {}
   lamps, lampLog = 0, 0
+  floaters, floatByKey, floatLog, weather, timeLog = {}, {}, false, nil, 0
+  nearList, burstWatch, handlerCount = {}, nil, -1
   Tag.forget()
   Gear.drop()
 end
@@ -1809,8 +2258,12 @@ function W.start()
     if not core then return end
     local addr = ctx:get():GetAddress()
     local reg = byAddr[addr]
-    if not reg then return end
+    if not reg then
+      if reason:get() == 0 then try(W.broken, ctx:get()) end
+      return
+    end
     byAddr[addr] = nil
+    if reg.loose then mobs:looseEnd(ctx:get(), addr) end
     local why = reason:get()
     if why == 0 and (reg.pid or reg.mover or reg.egg) then
       local far = true
@@ -1825,6 +2278,7 @@ function W.start()
     if reg.egg then mobs:eggRemove(reg.egg, why) end
     if reg.npc then mobs:npcRemove(reg.npc) end
     if reg.box then boxes:remove(reg.box) end
+    for _, mk in ipairs(reg.machine or {}) do boxes:remove(mk) end
     if reg.boat then
       boats:remove(reg.boat)
       baseCache = {}
@@ -1846,6 +2300,21 @@ function W.start()
     allCables[addr] = nil
     if reg.pid then core:itemEnd(reg.pid, why, try(label, ctx:get())) end
   end)
+  for _, fn in ipairs({ "OnFabricationStarted", "OnFabricationFinished", "OnFabricationCancelled", "OnFabricationPaused", "OnFabricationResumed" }) do
+    local good, err = pcall(RegisterHook, "/Script/Voyage.VoyageFabricator:" .. fn, function(ctx) try(W.fabEvent, ctx:get(), fn) end)
+    if not good then log("hook " .. fn .. " not available: " .. tostring(err)) end
+  end
+  for _, fn in ipairs({ "QueueItem", "SetPaused", "CancelCurrentItem", "NotifyBuildCompleted" }) do
+    pcall(RegisterHook, "/Script/Voyage.VoyageFabricatorComponent:" .. fn, function(ctx)
+      try(function()
+        if fabLog2 >= 30 then return end
+        fabLog2 = fabLog2 + 1
+        local c = ctx:get()
+        local o = c:GetOwner()
+        log("fabricator component " .. fn .. " on " .. (ok(o) and o:GetClass():GetFName():ToString() or "?") .. ", queue " .. #c.ItemQueue)
+      end)
+    end)
+  end
   RegisterLoadMapPreHook(function()
     reset()
     pawn = nil
@@ -1967,6 +2436,10 @@ function W.tick(p, w, onPeer, vehicle)
       for v in (l .. "\t"):gmatch("([^\t]*)\t") do f[#f + 1] = v end
       local s = k == "i" and boxes or k == "b" and boats or power
       try(s.receive, s, f)
+    elseif t == "h\t" or t == "f\t" or t == "e\t" or t == "a\t" then
+      local f = {}
+      for v in (l:sub(3) .. "\t"):gmatch("([^\t]*)\t") do f[#f + 1] = v end
+      try(W.extraReceive, k, f)
     elseif t:sub(2) == "\t" and Mobs.types[k] then
       local f = {}
       for v in (l:sub(3) .. "\t"):gmatch("([^\t]*)\t") do f[#f + 1] = v end
@@ -1979,6 +2452,7 @@ function W.tick(p, w, onPeer, vehicle)
         boats:wake()
         power:resend()
       end
+      if W.onOther and W.onOther(l) then return end
       try(core.receive, core, l)
     end
   end)
@@ -1992,6 +2466,7 @@ function W.tick(p, w, onPeer, vehicle)
     end
   end
   try(mobs.tick, mobs)
+  try(W.extras, now)
   if not core.connected and next(helms) then
     for _, e in pairs(helms) do
       if e.off then

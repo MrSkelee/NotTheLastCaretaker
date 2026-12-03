@@ -8,6 +8,8 @@
 --   X id                       monster died
 --   U npc x y z yaw            NPC position (host only)
 --   Y npc                      NPC died
+--   n id class x y z yaw       monster without a fixed id, controlled by the host (born from a sack or a spawner)
+--   o id                       that monster left the host's world (unloaded, not dead)
 -- Monsters are never created through Lua (the game struct has hidden fields): the egg really bursts on both PCs
 -- and the monsters born there are paired one to one.
 local M = {}
@@ -16,7 +18,8 @@ local BIRTH_TIME, BIRTH_RADIUS, LOOT_TIME, LOOT_RADIUS = 6, 1500, 4, 900
 
 function M.new(api)
   return setmetatable({ api = api, host = false, eggs = {}, lateEggs = {}, events = {}, seen = nil, mine = {}, idOf = {},
-    mirror = {}, mirrorOf = {}, npcs = {}, loot = {}, nextEgg = 0, nextSwarm = 0, nextNpc = 0, last = {}, gone = {} }, M)
+    mirror = {}, mirrorOf = {}, npcs = {}, loot = {}, nextEgg = 0, nextSwarm = 0, nextNpc = 0, last = {}, gone = {},
+    loose = {}, looseOf = {}, looseN = 0, mirrorAddr = {}, mine2 = {} }, M)
 end
 
 local function near(a, b, r)
@@ -58,6 +61,7 @@ function M:eggRemove(key, reason)
 end
 function M:openEvent(key, pos, owner)
   self:lootWindow(pos)
+  if self.api.onEvent then self.api.onEvent(pos) end
   for id in pairs(self.gone) do
     if id:sub(1, #key + 1) == key .. "#" then self.gone[id] = nil end
   end
@@ -199,7 +203,50 @@ end
 
 -- ---------- NPCs ----------
 function M:npcAdd(key, h) self.npcs[key] = { h = h, alive = self.api.npcAlive(h) } end
-function M:npcRemove(key) self.npcs[key] = nil end
+function M:npcRemove(key)
+  local n = self.npcs[key]
+  self.npcs[key] = nil
+  if n and n.loose and self.host and n.alive then self.api.send("o", key) end
+end
+-- Monsters without a fixed id (born from sacks or random spawners): each PC makes different ones.
+-- The host's are the real ones and appear on the friend as copies; the friend's own are removed when they are
+-- near the host (the host has its own there), and kept where the host is far away.
+local LOOSE_NEAR = 6000
+function M:npcLoose(h)
+  local addr = self.api.addr(h)
+  if not addr or self.looseOf[addr] then return end
+  if self.mirrorAddr[addr] then
+    self.looseOf[addr] = self.mirrorAddr[addr]
+    return
+  end
+  if self.host then
+    self.looseN = self.looseN + 1
+    local id = "s" .. self.looseN
+    self.looseOf[addr] = id
+    self.npcs[id] = { h = h, alive = self.api.npcAlive(h), loose = true, cls = self.api.npcClass(h) }
+  else
+    self.looseOf[addr] = "own"
+    self.mine2[addr] = { h = h, t = self.api.now() + 0.5 }
+  end
+end
+function M:looseEnd(h, addr)
+  local id = addr and self.looseOf[addr]
+  if not id then return end
+  self.looseOf[addr], self.mine2[addr], self.mirrorAddr[addr] = nil, nil, nil
+  if id ~= "own" then self:npcRemove(id) end
+end
+function M:tickOwnLoose(now)
+  if self.host or not next(self.mine2) or not self.api.connected() then return end
+  for addr, o in pairs(self.mine2) do
+    if now >= o.t then
+      o.t = now + 1
+      if self.api.npcAlive(o.h) == true and self.api.nearPeer(o.h, LOOSE_NEAR) then
+        self.mine2[addr] = nil
+        self.api.npcDestroy(o.h)
+      end
+    end
+  end
+end
 function M:tickNpcs(now)
   for key, n in pairs(self.npcs) do
     local a = self.api.npcAlive(n.h)
@@ -215,7 +262,12 @@ function M:tickNpcs(now)
           local l = n.sent
           if not l or math.abs(p.x - l.x) + math.abs(p.y - l.y) + math.abs(p.z - l.z) > 8 or now - n.sentT > 2 then
             n.sent, n.sentT = p, now
-            self.api.send("U", key, string.format("%.0f", p.x), string.format("%.0f", p.y), string.format("%.0f", p.z), string.format("%.0f", p.w))
+            local xs, ys, zs, ws = string.format("%.0f", p.x), string.format("%.0f", p.y), string.format("%.0f", p.z), string.format("%.0f", p.w)
+            if n.loose then
+              if n.cls then self.api.send("n", key, n.cls, xs, ys, zs, ws) end
+            else
+              self.api.send("U", key, xs, ys, zs, ws)
+            end
           end
         end
       end
@@ -228,7 +280,7 @@ local function num(s)
   local n = tonumber(s)
   if n and n == n and n > -1e9 and n < 1e9 then return n end
 end
-M.types = { Z = true, F = true, G = true, W = true, X = true, U = true, Y = true }
+M.types = { Z = true, F = true, G = true, W = true, X = true, U = true, Y = true, n = true, o = true }
 function M:receive(f)
   local t, id = f[1], f[2]
   if not id or id == "" or #id > 20000 then return end
@@ -299,6 +351,31 @@ function M:receive(f)
       self:lootWindow(self.api.pos(n.h))
       self.api.npcKill(n.h)
     end
+    if #id <= 40 then self.gone[id] = true end
+  elseif t == "n" then
+    if self.host or #id > 40 or self.gone[id] then return end
+    local cls = f[3]
+    local x, y, z, w = num(f[4]), num(f[5]), num(f[6]), num(f[7])
+    if not (cls and #cls < 300 and cls:match("^/Game/[%w_/%.%-]+$") and x and y and z and w) then return end
+    local n = self.npcs[id]
+    if n then
+      if n.alive then self.api.npcMove(n.h, x, y, z, w) end
+    elseif self.api.canSpawnNpc(x, y, z) then
+      local h = self.api.npcSpawn(cls, x, y, z, w)
+      local addr = h and self.api.addr(h)
+      if addr then
+        self.mirrorAddr[addr] = id
+        self.npcs[id] = { h = h, alive = true, loose = true, mirror = true }
+      end
+    end
+  elseif t == "o" then
+    local n = self.npcs[id]
+    if n and n.mirror then
+      self.npcs[id] = nil
+      local addr = self.api.addr(n.h)
+      if addr then self.mirrorAddr[addr], self.looseOf[addr] = nil, nil end
+      self.api.npcDestroy(n.h)
+    end
   end
 end
 
@@ -315,6 +392,7 @@ function M:tick()
   if now >= self.nextNpc then
     self.nextNpc = now + 0.15
     self:tickNpcs(now)
+    self:tickOwnLoose(now)
   end
 end
 
