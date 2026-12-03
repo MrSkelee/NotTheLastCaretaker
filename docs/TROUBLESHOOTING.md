@@ -4,13 +4,17 @@
 
 **"Game already open: save not updated".** The save is sent only while the friend's game is closed.
 
-**"DIFFERENT MOD VERSIONS".** Install the same zip on both PCs.
+**"Different mod versions".** Press Update in the launcher on both PCs, or install the same zip.
+
+**"Different game versions".** Both PCs need the same version of the game: update the older one.
+
+**My friend is not in the launcher list.** Both launchers must be open on the same network (Wi-Fi, Hamachi or Radmin). Allow the launcher when Windows asks about private networks. On Tailscale, use the invite code.
 
 **My friend has my backpack.** The save is a copy of the host's, so the friend starts with the same character.
 
-**It never says [ONLINE].** Same password? One Host and one Join? Allow PowerShell on TCP port 27015 in the host's firewall. Outside your home network, use a VPN.
+**It never connects.** Same password? One Host and one Join? Allow PowerShell on TCP port 27015 in the host's firewall. Outside your home network, use a VPN.
 
-**"Already running" / "port in use".** Close the other Play Coop window.
+**"Already running" / "port in use".** Close the other launcher or Play Coop window.
 
 **I am online but I don't see my friend.** Wait 15 seconds after loading. `ue4ss/UE4SS.log` must contain `[Coop] ready`; if not, UE4SS is not installed correctly.
 
@@ -23,4 +27,4 @@
 **Good to know**
 - Loot from egg sacks and monsters is personal: each player gets their own.
 - The password protects the connection, but the traffic is not encrypted. Play with people you trust.
-- Uninstall: delete `ue4ss/Mods/LastCaretakerCoop`, `Play Coop.bat`, `CoopBridge.ps1` and the `coop_*` files (keep `coop_backups` if you want the old saves).
+- Uninstall: delete `ue4ss/Mods/LastCaretakerCoop`, `Launcher`, `NotTheLastCaretaker.version`, `Play Coop.bat`, `CoopBridge.ps1` and the `coop_*` files (keep `coop_backups` if you want the old saves).

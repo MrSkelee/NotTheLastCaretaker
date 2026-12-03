@@ -1,10 +1,12 @@
 # The Last Caretaker Co-op - TCP bridge. Usage: -Role H (host)  or  -Role C -Ip <host address>
-# Optional: -Name <nick>  -Save <slot|none> (host)  -Receive <y|n> (guest)
+# Optional: -Name <nick>  -Save <slot|none> (host)  -Receive <y|n> (guest)  -Strict (refuse a different game version)
+# The launcher passes the password in the COOP_PASSWORD environment variable.
 param([ValidateSet('H','C')][string]$Role, [string]$Ip, [int]$Port = 27015, [string]$Password, [string]$Dir = $PSScriptRoot,
-  [string]$Name, [string]$Save, [string]$Receive, [string]$SaveRoot = (Join-Path $env:LOCALAPPDATA 'Voyage\Saved\SaveGames'))
+  [string]$Name, [string]$Save, [string]$Receive, [switch]$Strict, [string]$SaveRoot = (Join-Path $env:LOCALAPPDATA 'Voyage\Saved\SaveGames'))
 $Dir = (Resolve-Path $Dir).Path
 if (-not $Role) { $Role = if ((Read-Host '[H]ost or [J]oin?') -match '^[hH]') { 'H' } else { 'C' } }
 if ($Role -eq 'C' -and -not $Ip) { $Ip = Read-Host "Host IP address" }
+if (-not $Password -and $env:COOP_PASSWORD) { $Password = $env:COOP_PASSWORD }
 if (-not $Password) { $Password = Read-Host "Password (the same for both players)" }
 
 # settings remembered between sessions
@@ -115,7 +117,7 @@ public static class CoopSave {
   }
 }
 public static class CoopBridge {
-  public static string Nick = "", Mod = "", Game = "", SavePath = "", SaveDir = "", GameProcess = "VoyageSteam-Win64-Shipping";
+  public static string Nick = "", Mod = "", Game = "", SavePath = "", SaveDir = "", GameProcess = "VoyageSteam-Win64-Shipping"; public static bool Strict = false;
   static string dir, sid, role, pass, peer = ""; static long outPos; static readonly Encoding U = new UTF8Encoding(false);
   static void Status(bool on) {
     string p = Path.Combine(dir, "coop_session.txt");
@@ -145,7 +147,10 @@ public static class CoopBridge {
     WriteLine(s, "INFO " + Mod + " " + Game + " " + Convert.ToBase64String(U.GetBytes(Nick)));
     string[] i = ReadLine(s).Split(' '); if (i.Length != 4 || i[0] != "INFO") return false;
     if (i[1] != Mod) { Console.WriteLine("[!] DIFFERENT MOD VERSIONS (you " + Mod + ", your friend " + i[1] + "): install the same version on both PCs"); return false; }
-    if (i[2] != Game && i[2] != "0" && Game != "0") Console.WriteLine("[!] Your game versions look different: if something is out of sync, update both games");
+    if (i[2] != Game && i[2] != "0" && Game != "0") {
+      if (Strict) { Console.WriteLine("[!] DIFFERENT GAME VERSIONS (you " + Game + ", your friend " + i[2] + "): update the game on both PCs"); return false; }
+      Console.WriteLine("[!] Your game versions look different: if something is out of sync, update both games");
+    }
     string n = Regex.Replace(U.GetString(Convert.FromBase64String(i[3])), "[^\\p{L}\\p{N} _.\\-]", ""); peer = n.Length > 20 ? n.Substring(0, 20) : n;
     return true;
   }
@@ -227,5 +232,5 @@ public static class CoopBridge {
 }
 "@
 Write-Host "Wait for [ONLINE], then start the game and load the shared save (never New game). Keep this window open."
-[CoopBridge]::Nick = $Name; [CoopBridge]::Mod = $modVersion; [CoopBridge]::Game = $gameVersion; [CoopBridge]::SavePath = $sendPath; [CoopBridge]::SaveDir = $saveDir
+[CoopBridge]::Nick = $Name; [CoopBridge]::Mod = $modVersion; [CoopBridge]::Game = $gameVersion; [CoopBridge]::SavePath = $sendPath; [CoopBridge]::SaveDir = $saveDir; [CoopBridge]::Strict = [bool]$Strict
 [CoopBridge]::Run($Role, $Ip, $Port, $Password, $Dir)

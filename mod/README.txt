@@ -5,24 +5,27 @@ INSTALL (both players)
 1. Install "UE4SS for The Last Caretaker":
    https://www.nexusmods.com/thelastcaretaker/mods/4
 2. Extract this zip into:  <game folder>\Voyage\Binaries\Win64
-   "Play Coop.bat" must end up next to VoyageSteam-Win64-Shipping.exe
+   The folder "Launcher" must end up next to VoyageSteam-Win64-Shipping.exe
 
 PLAY
-1. Close the game on both PCs.
-2. Both run "Play Coop.bat".
-   - One picks Host and chooses the save to play.
-   - The other picks Join and types the host's IP address.
-   - Same password for both, any name you like.
-3. The friend receives the save automatically, in a separate slot.
-4. When the window says [ONLINE], start the game and load the slot it tells you.
-   Never "New game". Keep the window open while you play.
+1. Close the game on both PCs and open Launcher\NotTheLastCaretaker.exe.
+   Same password for both, any name you like.
+2. The host picks the save and presses Host.
+3. The friend presses Join next to the host's name, or the host presses Invite.
+   Not in the list? Type the host's address or invite code and press Join.
+4. When you are connected the game starts and loads the save by itself.
+   Keep the launcher open while you play.
+If Windows asks, allow the launcher on private networks: that is how friends find each other.
 
-Not on the same Wi-Fi? Use a VPN (Radmin VPN, Tailscale, Hamachi) and the IP it gives to the host.
+Not on the same Wi-Fi? Use a VPN: with Hamachi or Radmin you appear in each other's list,
+with Tailscale use the invite code.
+"Play Coop.bat" still works without the launcher.
 
 PROBLEMS
-- Never [ONLINE]: check password and IP; on the host allow TCP port 27015 in the firewall.
-- "DIFFERENT MOD VERSIONS": install the same zip on both PCs.
-- "Game already open: save not updated": close the game before running Play Coop.
+- Never connected: check the password; on the host allow TCP port 27015 in the firewall.
+- "Different mod versions": press Update in the launcher on both PCs.
+- "Different game versions": update the game on both PCs.
+- "Game already open: save not updated": close the game before you connect.
 - You see different things: you did not load the same save.
 - Did you use an old version? Delete ue4ss\Mods\MultiplayerSync
 
@@ -30,4 +33,4 @@ GOOD TO KNOW
 - Not shared yet: backpacks, crafting machines, quests, weather, building, some enemies.
 - The friend starts with a copy of the host's character and backpack.
 - Old saves replaced by the mod are kept in the folder coop_backups.
-- Uninstall: delete ue4ss\Mods\LastCaretakerCoop, "Play Coop.bat" and CoopBridge.ps1
+- Uninstall: delete ue4ss\Mods\LastCaretakerCoop, the Launcher folder, "Play Coop.bat" and CoopBridge.ps1

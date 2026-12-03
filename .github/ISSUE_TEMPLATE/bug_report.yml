@@ -39,10 +39,11 @@ body:
     attributes:
       label: Log
       description: |
-        Drag `UE4SS.log` here, from both PCs if you can. You find it in:
+        Easiest: in the launcher press **Save logs for a bug report** and drag the zip from your desktop here, from both PCs if you can.
+        Without the launcher, drag `UE4SS.log` here. You find it in:
         `<game folder>\Voyage\Binaries\Win64\ue4ss\UE4SS.log`
         Copy it BEFORE you start the game again: every start erases the old one.
-        Reports are public. Please do not upload files named `coop_...`: they can contain your IP address and settings.
+        Reports are public. The launcher's zip hides IP addresses; do not upload `coop_settings.txt`, `coop_launcher.txt` or `coop_session.txt` (name, password, addresses).
   - type: input
     id: version
     attributes:

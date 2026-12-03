@@ -5,3 +5,4 @@ coop_*
 *.lock
 coop_session.txt
 dist/
+*.exe

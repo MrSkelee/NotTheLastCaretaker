@@ -14,11 +14,13 @@
 
 ## Play
 
-1. Close the game. Both run **Play Coop.bat**: one picks **Host** and the save to play, the other **Join** + the host's IP. Same password.
-2. The friend receives the save automatically, in its own slot.
-3. When it says **[ONLINE]**, start the game and **load the slot it tells you** (never "New game").
+1. Close the game and open **Launcher\NotTheLastCaretaker.exe**. Same password for both players.
+2. The host picks the save and presses **Host**. The friend presses **Join** next to the host's name, or the host presses **Invite**.
+3. When you are connected, the game starts and **loads the save by itself**. The friend gets a copy of it in a slot of their own.
 
-Not on the same Wi-Fi? Use a VPN such as Tailscale, Radmin or Hamachi. [Something not working?](docs/TROUBLESHOOTING.md)
+The launcher also checks that both of you have the same mod and game version, and updates the mod with one click.
+
+Not on the same Wi-Fi? Use a VPN: with Hamachi or Radmin you see each other in the launcher, with Tailscale use the invite code. [Something not working?](docs/TROUBLESHOOTING.md)
 
 ## What works
 
@@ -32,4 +34,4 @@ Not on the same Wi-Fi? Use a VPN such as Tailscale, Radmin or Hamachi. [Somethin
 
 Game version **0.8.5.651027** · [Report a bug](../../issues/new?template=bug_report.yml) · [MIT license](LICENSE)
 
-Fan-made, not affiliated with the developers. You need your own copy of the game.
+Fan-made, not affiliated with the developers. You need your own copy of the game. The launcher source is in [`launcher/`](launcher).

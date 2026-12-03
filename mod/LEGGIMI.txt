@@ -5,24 +5,27 @@ INSTALLAZIONE (entrambi i giocatori)
 1. Installa "UE4SS for The Last Caretaker":
    https://www.nexusmods.com/thelastcaretaker/mods/4
 2. Estrai questo zip in:  <cartella del gioco>\Voyage\Binaries\Win64
-   "Play Coop.bat" deve trovarsi accanto a VoyageSteam-Win64-Shipping.exe
+   La cartella "Launcher" deve trovarsi accanto a VoyageSteam-Win64-Shipping.exe
 
 COME SI GIOCA
-1. Chiudete il gioco su entrambi i PC.
-2. Aprite tutti e due "Play Coop.bat".
-   - Uno scrive H (Host, ospita) e sceglie il salvataggio da giocare.
-   - L'altro scrive J (Join, si unisce) e inserisce l'indirizzo IP dell'host.
-   - Stessa password per entrambi, il nome a piacere.
-3. L'amico riceve il salvataggio da solo, in uno slot separato.
-4. Quando la finestra dice [ONLINE], avviate il gioco e caricate lo slot indicato.
-   Mai "Nuova partita". Lasciate la finestra aperta mentre giocate.
+1. Chiudete il gioco su entrambi i PC e aprite Launcher\NotTheLastCaretaker.exe.
+   Stessa password per entrambi, il nome a piacere.
+2. L'host sceglie il salvataggio e preme Host.
+3. L'amico preme Join accanto al nome dell'host, oppure l'host preme Invite.
+   Non compare nell'elenco? Scrivete l'indirizzo dell'host o il codice invito e premete Join.
+4. Appena siete collegati il gioco parte e carica il salvataggio da solo.
+   Lasciate il launcher aperto mentre giocate.
+Se Windows lo chiede, consentite il launcher sulle reti private: serve per trovarvi a vicenda.
 
-Non siete sulla stessa rete Wi-Fi? Usate una VPN (Radmin VPN, Tailscale, Hamachi) e l'IP che assegna all'host.
+Non siete sulla stessa rete Wi-Fi? Usate una VPN: con Hamachi o Radmin vi vedete nell'elenco,
+con Tailscale usate il codice invito.
+"Play Coop.bat" funziona ancora anche senza launcher.
 
 PROBLEMI
-- Non arriva [ONLINE]: controllate password e IP; sull'host consentite la porta TCP 27015 nel firewall.
-- "DIFFERENT MOD VERSIONS": installate lo stesso zip su entrambi i PC.
-- "Game already open: save not updated": chiudete il gioco prima di aprire Play Coop.
+- Non vi collegate: controllate la password; sull'host consentite la porta TCP 27015 nel firewall.
+- "Different mod versions": premete Update nel launcher su entrambi i PC.
+- "Different game versions": aggiornate il gioco su entrambi i PC.
+- "Game already open: save not updated": chiudete il gioco prima di collegarvi.
 - Vedete cose diverse: non avete caricato lo stesso salvataggio.
 - Avevi una versione vecchia? Cancella ue4ss\Mods\MultiplayerSync
 
@@ -30,4 +33,4 @@ DA SAPERE
 - Non ancora condivisi: zaini, macchine per creare oggetti, missioni, meteo, costruzioni, alcuni nemici.
 - L'amico parte con una copia del personaggio e dello zaino dell'host.
 - I vecchi salvataggi sostituiti dalla mod restano nella cartella coop_backups.
-- Per disinstallare: cancella ue4ss\Mods\LastCaretakerCoop, "Play Coop.bat" e CoopBridge.ps1
+- Per disinstallare: cancella ue4ss\Mods\LastCaretakerCoop, la cartella Launcher, "Play Coop.bat" e CoopBridge.ps1

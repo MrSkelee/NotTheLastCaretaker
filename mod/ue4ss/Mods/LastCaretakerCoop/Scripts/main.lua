@@ -4,6 +4,7 @@ local UEHelpers = require("UEHelpers")
 local W = require("world_sync")
 local Rot = require("rot")
 local Avatar = require("avatar")
+require("autoload")
 local DummyActor = nil
 local peerPose = nil
 local function onPeer(kind, data)
