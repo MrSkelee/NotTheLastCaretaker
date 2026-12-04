@@ -2,9 +2,11 @@
 -- Loads a save straight from the main menu when the launcher asks for it.
 -- The launcher writes coop_autoload.txt ("slot=<user>/<user>_<n>" and "time=<unix seconds>") before it starts the game.
 local M = {}
+local Import = require("save_import")
 local FILE = "coop_autoload.txt"
 local GS = nil
 local menuSince, fixUntil = nil, nil
+local failed = false
 
 local function log(s) print("[Coop] autoload: " .. s .. "\n") end
 local function ok(o) return o ~= nil and o.IsValid ~= nil and o:IsValid() end
@@ -19,6 +21,7 @@ local function readRequest()
 end
 
 local function tick()
+  if failed then return end -- leave the player in the menu; never load another world on error
   local gi = FindFirstOf("VoyageGameInstance")
   if not ok(gi) then return end
   local state = gi:GetCurrentState():ToString()
@@ -49,6 +52,12 @@ local function tick()
   if os.time() - menuSince < 3 then return end -- let the menu finish opening
   os.remove(FILE)
   GS = GS or StaticFindObject("/Script/Engine.Default__GameplayStatics")
+  local imported, why = Import.complete(slot, GS)
+  if not imported then
+    failed = true
+    log("SAVE IMPORT FAILED; staying in the main menu: " .. tostring(why))
+    return
+  end
   if not GS:DoesSaveGameExist(slot, 0) then log("slot not found: " .. slot) return end
   local sg = GS:LoadGameFromSlot(slot, 0)
   if not ok(sg) then log("could not read " .. slot) return end
@@ -59,7 +68,7 @@ end
 
 LoopInGameThreadWithDelay(1000, function()
   local good, err = pcall(tick)
-  if not good then log("error " .. tostring(err)) end
+  if not good then failed = true; log("error; staying in the main menu: " .. tostring(err)) end
   return false
 end)
 

@@ -6,3 +6,4 @@ coop_*
 coop_session.txt
 dist/
 *.exe
+/test-results/

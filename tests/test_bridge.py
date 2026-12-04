@@ -1,0 +1,90 @@
+"""Run the actual patched C# bridge in two Windows PowerShell processes on loopback."""
+import argparse
+import hashlib
+import json
+import socket
+import subprocess
+import time
+import uuid
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / 'mod/CoopBridge.ps1'
+FIXTURE = Path(__file__).with_name('BridgeFixture.ps1')
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--oodle-save', type=Path, required=True)
+parser.add_argument('--mixed-save', type=Path, required=True)
+args = parser.parse_args()
+WORK = ROOT / 'test-results' / uuid.uuid4().hex[:8]
+WORK.mkdir(parents=True)
+
+def case(name, save, expected_online, full_slots=False, game_open=False):
+    folder = WORK / name
+    host, guest, saves = (folder / p for p in ('host', 'guest', 'saves/11111111111111111'))
+    for p in (host, guest, saves): p.mkdir(parents=True)
+    original = saves / '11111111111111111_0.sav'
+    original.write_bytes(b'original guest save must not change')
+    if full_slots:
+        for n in range(1, 10): (saves / f'11111111111111111_{n}.sav').write_bytes(b'existing save')
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]
+    processes, handles = [], []
+    before = hashlib.sha256(save.read_bytes()).hexdigest()
+    try:
+        for role, directory in [('H', host), ('C', guest)]:
+            log = open(directory / 'console.log', 'wb'); handles.append(log)
+            cmd = ['powershell.exe', '-NoProfile', '-File', str(FIXTURE), '-Source', str(SOURCE),
+                   '-Role', role, '-Dir', str(directory), '-SavePath', str(save) if role == 'H' else '',
+                   '-SaveDir', str(saves) if role == 'C' else '', '-Port', str(port)]
+            if game_open and role == 'C': cmd.append('-Playing')
+            processes.append(subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT,
+                                              creationflags=subprocess.CREATE_NO_WINDOW))
+        deadline = time.monotonic() + 25
+        while time.monotonic() < deadline:
+            logs = [(p / 'console.log').read_text(errors='replace') for p in (host, guest)]
+            if expected_online and all('[ONLINE]' in x for x in logs): break
+            if not expected_online and any('[OFFLINE]' in x for x in logs):
+                time.sleep(.5); break
+            time.sleep(.1)
+        logs = [(p / 'console.log').read_text(errors='replace') for p in (host, guest)]
+        for log in logs:
+            assert ('[ONLINE]' in log) == expected_online, (name, logs)
+        assert original.read_bytes() == b'original guest save must not change'
+        assert hashlib.sha256(save.read_bytes()).hexdigest() == before
+        if expected_online and game_open:
+            assert all('[save] skipped:' in log for log in logs), logs
+            assert not (guest / 'coop_import.txt').exists()
+            assert not (guest / 'coop_autoload.txt').exists()
+            assert not (guest / 'coop_backups').exists()
+            session=(host/'coop_session.txt').read_text().split()[0]
+            with (host/f'coop_out_{session}.log').open('ab') as stream:
+                stream.write(b'P\tpost-skip-message\n')
+            deadline=time.monotonic()+5
+            while time.monotonic()<deadline:
+                incoming=list(guest.glob('coop_in_*.log'))
+                if incoming and b'P\tpost-skip-message\n' in incoming[0].read_bytes(): break
+                time.sleep(.05)
+            else: raise AssertionError('session did not forward gameplay after save skip')
+        elif expected_online:
+            record = dict(line.split('=', 1) for line in (guest / 'coop_import.txt').read_text().splitlines())
+            staged = saves.parent / (record['source'] + '.sav')
+            assert staged.read_bytes() == save.read_bytes()
+            assert record['slot'] == '11111111111111111/11111111111111111_1'
+            assert not (saves / '11111111111111111_1.sav').exists(), 'native import must happen before publishing'
+        return {'case': name, 'online': expected_online, 'originals_unchanged': True}
+    finally:
+        for p in processes:
+            p.terminate()
+        for p in processes:
+            p.wait(timeout=10)
+        for h in handles: h.close()
+
+real_oodle = args.oodle_save.resolve()
+zlib_copy = args.mixed_save.resolve()
+bad = WORK / 'damaged.sav'; bad.write_bytes(real_oodle.read_bytes()[:-10])
+results = [case('real_oodle', real_oodle, True), case('mixed_zlib_oodle', zlib_copy, True),
+           case('truncated_save', bad, False), case('all_guest_slots_full', real_oodle, False, True),
+           case('running_guest_skips_save', real_oodle, True, game_open=True),
+           case('running_guest_skips_even_when_slots_full', real_oodle, True, full_slots=True, game_open=True)]
+(WORK / 'results.json').write_text(json.dumps(results, indent=2))
+print(json.dumps({'work': str(WORK), 'results': results}))
